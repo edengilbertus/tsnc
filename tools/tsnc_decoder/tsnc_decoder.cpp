@@ -42,10 +42,12 @@
 #    include <direct.h>
 #    define TSNC_MKDIR(path) _mkdir(path)
 #    define TSNC_ISDIR(mode) ((mode) & _S_IFDIR)
+#    define TSNC_PATH_SEPARATOR "\\"
 #else
 #    include <unistd.h>
 #    define TSNC_MKDIR(path) mkdir(path, 0755)
 #    define TSNC_ISDIR(mode) S_ISDIR(mode)
+#    define TSNC_PATH_SEPARATOR "/"
 #endif
 
 // Enumeration of the supported format types for dumping latent surfaces.
@@ -96,7 +98,7 @@ static const char* getOutputImageExtension()
 
 static bool formatOutputImagePath(char path[TSNC_MAX_PATH], uint32_t imageIndex, uint32_t mipIndex)
 {
-    return sprintf_s(path, TSNC_MAX_PATH, "%s\\tsnc_output_%d_mip_%d.%s", s_outputPath, imageIndex, mipIndex, getOutputImageExtension()) >= 0;
+    return sprintf_s(path, TSNC_MAX_PATH, "%s" TSNC_PATH_SEPARATOR "tsnc_output_%d_mip_%d.%s", s_outputPath, imageIndex, mipIndex, getOutputImageExtension()) >= 0;
 }
 
 // Structure containing parameters to the decode job that runs on the worker threads.

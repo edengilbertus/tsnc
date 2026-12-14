@@ -305,6 +305,15 @@ function(target_enable_ispc TARGET)
 
     set(ISPC_OBJECTS)
 
+    if(WIN32)
+        set(ISPC_OBJECT_EXTENSION "obj")
+        set(ISPC_PLATFORM_FLAGS)
+    else()
+        # Position-independent code so the objects can be linked into PIE executables.
+        set(ISPC_OBJECT_EXTENSION "o")
+        set(ISPC_PLATFORM_FLAGS --pic)
+    endif()
+
     foreach(SRC IN LISTS TARGET_SOURCES)
         if(NOT SRC MATCHES "\\.ispc$")
             continue()
@@ -313,19 +322,19 @@ function(target_enable_ispc TARGET)
         get_filename_component(ABS_SRC "${SRC}" ABSOLUTE)
         get_filename_component(NAME "${SRC}" NAME_WE)
 
-        set(OBJ "${CMAKE_CURRENT_BINARY_DIR}/${NAME}.obj")
+        set(OBJ "${CMAKE_CURRENT_BINARY_DIR}/${NAME}.${ISPC_OBJECT_EXTENSION}")
         set(HDR "${CMAKE_CURRENT_BINARY_DIR}/${NAME}_ispc.h")
 
         add_custom_command(
             OUTPUT "${OBJ}" "${HDR}"
-            COMMAND "${ISPC_EXECUTABLE}" "${ABS_SRC}" "--target=${ISPC_TARGET}" --werror -I
-                    "${CMAKE_SOURCE_DIR}/include" -o "${OBJ}" -g -h "${HDR}"
+            COMMAND "${ISPC_EXECUTABLE}" "${ABS_SRC}" "--target=${ISPC_TARGET}" --werror
+                    ${ISPC_PLATFORM_FLAGS} -I "${CMAKE_SOURCE_DIR}/include" -o "${OBJ}" -g -h "${HDR}"
             DEPENDS "${ABS_SRC}"
-            COMMENT "Generating ${NAME}.obj, ${NAME}_ispc.h"
+            COMMENT "Generating ${NAME}.${ISPC_OBJECT_EXTENSION}, ${NAME}_ispc.h"
             VERBATIM
         )
 
-        set_source_files_properties("${OBJ}" PROPERTIES GENERATED TRUE)
+        set_source_files_properties("${OBJ}" PROPERTIES GENERATED TRUE EXTERNAL_OBJECT TRUE)
 
         list(APPEND ISPC_OBJECTS "${OBJ}")
     endforeach()

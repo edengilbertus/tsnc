@@ -23,7 +23,6 @@
 #ifdef _WIN32
 #    define WIN32_LEAN_AND_MEAN
 #    include <windows.h>
-#endif  // #ifdef _WIN32
 
 void tsncTimerStart(TsncTimer* timer)
 {
@@ -46,3 +45,24 @@ uint64_t tsncTimerStop(TsncTimer* timer)
 
     return elapsedNs;
 }
+#else
+#    include <time.h>
+
+static uint64_t tsncTimerNowNanoseconds(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (uint64_t)now.tv_sec * 1000000000ull + (uint64_t)now.tv_nsec;
+}
+
+void tsncTimerStart(TsncTimer* timer)
+{
+    timer->frequency    = 1000000000ull;
+    timer->startCounter = tsncTimerNowNanoseconds();
+}
+
+uint64_t tsncTimerStop(TsncTimer* timer)
+{
+    return tsncTimerNowNanoseconds() - timer->startCounter;
+}
+#endif  // #ifdef _WIN32

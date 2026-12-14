@@ -20,9 +20,15 @@
 
 set(TARGET tsnc_tools_common)
 
+if(WIN32)
+    set(TSNC_CLI_LOGGER_SOURCE tsnc_cli_logger.cpp)
+else()
+    set(TSNC_CLI_LOGGER_SOURCE tsnc_cli_logger_posix.cpp)
+endif()
+
 add_library(
     ${TARGET} STATIC
-    tsnc_cli_logger.cpp
+    ${TSNC_CLI_LOGGER_SOURCE}
     tsnc_cli_logger.h
     tsnc_command_line.cpp
     tsnc_command_line.h
@@ -41,3 +47,7 @@ target_include_directories(
 target_link_libraries(
     ${TARGET} tsnc_shared
 )
+
+if(NOT WIN32)
+    target_link_libraries(${TARGET} Threads::Threads)
+endif()

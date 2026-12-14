@@ -30,8 +30,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-#pragma comment(lib, "d3d12.lib")
-#pragma comment(lib, "dxgi.lib")
+#ifdef _WIN32
+#    pragma comment(lib, "d3d12.lib")
+#    pragma comment(lib, "dxgi.lib")
+#    define TSNC_FENCE_EVENT(event) (event)
+#else
+// vkd3d-proton blocks inside SetEventOnCompletion() when given a NULL event.
+#    define TSNC_FENCE_EVENT(event) ((HANDLE)NULL)
+#endif
 
 enum
 {
@@ -357,8 +363,10 @@ static TsncReturnCode waitForGpu(GpuDecodeContext* context)
 
     if (context->fence->GetCompletedValue() < signalValue)
     {
-        TSNC_RETURN_ON_ERROR(context->fence->SetEventOnCompletion(signalValue, context->fenceEvent) == S_OK, TSNC_ERROR_DX12_ERROR);
+        TSNC_RETURN_ON_ERROR(context->fence->SetEventOnCompletion(signalValue, TSNC_FENCE_EVENT(context->fenceEvent)) == S_OK, TSNC_ERROR_DX12_ERROR);
+#ifdef _WIN32
         WaitForSingleObject(context->fenceEvent, INFINITE);
+#endif
     }
 
     return TSNC_OK;
@@ -933,7 +941,13 @@ TsncReturnCode gpuDecodeContextCreate(TsncTextureBundle* textureBundle,
         return TSNC_ERROR_DX12_ERROR;
     }
 
+#ifdef _WIN32
     context->fenceEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+#else
+    // vkd3d-proton: a NULL event makes SetEventOnCompletion() block until the fence completes,
+    // so no OS event is needed. Use a non-NULL sentinel so the "event created" checks still hold.
+    context->fenceEvent = (HANDLE)(uintptr_t)1;
+#endif
     if (!context->fenceEvent)
     {
         gpuDecodeContextDestroy(context);
@@ -1110,11 +1124,11 @@ void gpuDecodeContextDestroy(GpuDecodeContext* context)
     GPU_RELEASE(context->adapter);
     GPU_RELEASE(context->factory);
 
+#ifdef _WIN32
     if (context->fenceEvent)
-    {
         CloseHandle(context->fenceEvent);
-        context->fenceEvent = NULL;
-    }
+#endif
+    context->fenceEvent = NULL;
 
     free(context);
 }

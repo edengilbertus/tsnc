@@ -39,8 +39,10 @@
 #include <tsnc_command_line.h>
 #include <tsnc_timer.h>
 
-#pragma comment(lib, "d3d12.lib")
-#pragma comment(lib, "dxgi.lib")
+#ifdef _WIN32
+#    pragma comment(lib, "d3d12.lib")
+#    pragma comment(lib, "dxgi.lib")
+#endif
 
 // Comment this in to use the debug device.
 // #define USE_DEBUG_DEVICE (1)
@@ -60,10 +62,12 @@
 #    include <direct.h>
 #    define TSNC_MKDIR(path) _mkdir(path)
 #    define TSNC_ISDIR(mode) ((mode) & _S_IFDIR)
+#    define TSNC_PATH_SEPARATOR "\\"
 #else
 #    include <unistd.h>
 #    define TSNC_MKDIR(path) mkdir(path, 0755)
 #    define TSNC_ISDIR(mode) S_ISDIR(mode)
+#    define TSNC_PATH_SEPARATOR "/"
 #endif
 
 static void setErrorMessage(char* errorMessage, size_t errorMessageCapacity, const char* format, ...)
@@ -521,7 +525,7 @@ static uint8_t getPackedColorChannel(TsncColorRgba8 color, uint32_t channelIndex
 
 static bool formatGeneratedMipPath(char path[TSNC_MAX_PATH], uint32_t inputIndex, uint32_t mipIndex)
 {
-    return sprintf_s(path, TSNC_MAX_PATH, "%s\\tsnc_generated_mip_%d_mip_%d.%s", s_dumpGeneratedMipPath, inputIndex, mipIndex, getGeneratedMipExtension()) >= 0;
+    return sprintf_s(path, TSNC_MAX_PATH, "%s" TSNC_PATH_SEPARATOR "tsnc_generated_mip_%d_mip_%d.%s", s_dumpGeneratedMipPath, inputIndex, mipIndex, getGeneratedMipExtension()) >= 0;
 }
 
 static TsncReturnCode ensureDirectory(const char* path)

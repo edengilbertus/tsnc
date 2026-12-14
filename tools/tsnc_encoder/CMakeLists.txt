@@ -65,3 +65,7 @@ target_link_libraries(
     tsnc_decompress
     tsnc_tools_common
 )
+
+if(NOT WIN32)
+    target_link_libraries(${TARGET} tsnc_dxgi_linux)
+endif()

@@ -234,4 +234,9 @@ target_link_libraries(
     PRIVATE tsnc_shared
 )
 
+if(NOT WIN32)
+    # On Windows d3d12.lib is pulled in with #pragma comment; on Linux it is vkd3d-proton.
+    target_link_libraries(${TARGET} PUBLIC tsnc_d3d12)
+endif()
+
 target_enable_ispc(tsnc_compress)

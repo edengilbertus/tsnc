@@ -134,7 +134,10 @@ target_link_libraries(
     tsnc_shared
     tsnc_decompress
     tsnc_tools_common
-    d3d12.lib
-    dxgi.lib
-    dxguid.lib
 )
+
+if(WIN32)
+    target_link_libraries(${TARGET} d3d12.lib dxgi.lib dxguid.lib)
+else()
+    target_link_libraries(${TARGET} tsnc_dxgi_linux)
+endif()

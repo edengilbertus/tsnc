@@ -22,6 +22,12 @@ cmake -B _build
 cmake --build _build --config Release --parallel
 ```
 
+## Building on Linux
+See [docs/linux.md](./docs/linux.md). In short:
+```bash
+scripts/linux/setup_deps.sh && scripts/linux/build.sh
+```
+
 ## Running tests
 ```bash
 cd ./_build

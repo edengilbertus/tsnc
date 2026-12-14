@@ -99,7 +99,7 @@ typedef int32_t TsncReturnCode;
 /// @ingroup tsnc
 #define TSNC_DECLARE_HANDLE(type) typedef uintptr_t type
 
-#if defined(_MSC_VER)
+#if defined(_MSC_VER) || defined(__cplusplus)
 /// Helper macro to define a restricted pointer.
 ///
 /// @ingroup tsnc

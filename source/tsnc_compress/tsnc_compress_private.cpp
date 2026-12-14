@@ -45,7 +45,13 @@
 #define BACKWARD_THREAD_GROUP_Y                          (16)
 #define BACKWARD_SHADER_INDEX(depth, output, activation) ((depth * (OUTPUT_COUNT * ACTIVATION_COUNT)) + (output * ACTIVATION_COUNT) + activation)
 
-#pragma comment(lib, "d3d12.lib")
+#ifdef _WIN32
+#    pragma comment(lib, "d3d12.lib")
+#endif
+
+#ifndef TSNC_D3D12_SET_NAME
+#    define TSNC_D3D12_SET_NAME(object, name) (object)->SetName(L##name)
+#endif
 
 TSNC_STATIC_ASSERT(sizeof(BufferGradient) == 16);
 TSNC_STATIC_ASSERT(sizeof(ConstantDiffTexture) == 16);
@@ -461,8 +467,13 @@ static TsncReturnCode createGpuSubmissionObjects(TsncCompressContext_Private* co
     TSNC_RETURN_ON_ERROR(result == S_OK, TSNC_ERROR_DX12_ERROR);
 
     context->fenceValue = 1;
+#ifdef _WIN32
     context->fenceEvent = CreateEvent(NULL, FALSE, FALSE, NULL);
     TSNC_RETURN_ON_ERROR(context->fenceEvent, TSNC_ERROR_DX12_ERROR);
+#else
+    // vkd3d-proton: a NULL event makes SetEventOnCompletion() block until the fence completes.
+    context->fenceEvent = NULL;
+#endif
 
     result = context->commandList->Close();
     TSNC_RETURN_ON_ERROR(result == S_OK, TSNC_ERROR_DX12_ERROR);
@@ -487,7 +498,9 @@ TsncReturnCode tsncCompressPrivateWait(TsncCompressContext_Private* context)
         result = context->fence->SetEventOnCompletion(context->fenceValue, context->fenceEvent);
         TSNC_RETURN_ON_ERROR(result == S_OK, TSNC_ERROR_DX12_ERROR);
 
+#ifdef _WIN32
         WaitForSingleObject(context->fenceEvent, INFINITE);
+#endif
     }
     context->fenceValue++;
     context->commandSubmissionPending = false;
@@ -642,8 +655,17 @@ static TsncReturnCode createGpuBuffer(TsncCompressContext_Private* context, size
     bufferDescription.SampleDesc.Count   = 1;
     bufferDescription.SampleDesc.Quality = 0;
 
+#if D3D12_SDK_VERSION < 620
+    // Plain upload heaps cannot hold unordered-access buffers. The upload copy is only mapped and
+    // used as a copy source (or constant buffer), so it does not need the flag.
+    D3D12_RESOURCE_DESC uploadBufferDescription = bufferDescription;
+    uploadBufferDescription.Flags               = D3D12_RESOURCE_FLAG_NONE;
+#else
+    const D3D12_RESOURCE_DESC uploadBufferDescription = bufferDescription;
+#endif
+
     // Create the resources.
-    d3dReturnCode = context->device->CreateCommittedResource(&cpuHeapProperties, D3D12_HEAP_FLAG_NONE, &bufferDescription, D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(outUploadResource));
+    d3dReturnCode = context->device->CreateCommittedResource(&cpuHeapProperties, D3D12_HEAP_FLAG_NONE, &uploadBufferDescription, D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(outUploadResource));
     TSNC_RETURN_ON_ERROR(d3dReturnCode == S_OK, TSNC_ERROR_DX12_ERROR);
     d3dReturnCode = context->device->CreateCommittedResource(&gpuHeapProperties, D3D12_HEAP_FLAG_NONE, &bufferDescription, D3D12_RESOURCE_STATE_COMMON, NULL, IID_PPV_ARGS(outResource));
     TSNC_RETURN_ON_ERROR(d3dReturnCode == S_OK, TSNC_ERROR_DX12_ERROR);
@@ -710,7 +732,7 @@ static TsncReturnCode createOptimizerSnapshotResources(TsncCompressContext_Priva
     TsncReturnCode returnCode         = createGpuReadbackBuffer(context, snapshotBufferSize, false, &context->optimizerSnapshotReadbackBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
 
-    context->optimizerSnapshotReadbackBuffer->SetName(L"Optimizer snapshot readback buffer");
+    TSNC_D3D12_SET_NAME(context->optimizerSnapshotReadbackBuffer, "Optimizer snapshot readback buffer");
     return TSNC_OK;
 }
 
@@ -806,8 +828,8 @@ static TsncReturnCode createConstantRingBuffer(TsncCompressContext_Private* cont
     returnCode                    = createGpuBuffer(context, ringBufferSize, false, &context->constantUploadRingBuffer, &context->constantRingBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
 
-    context->constantUploadRingBuffer->SetName(L"Constant upload ring buffer");
-    context->constantRingBuffer->SetName(L"Constant ring buffer");
+    TSNC_D3D12_SET_NAME(context->constantUploadRingBuffer, "Constant upload ring buffer");
+    TSNC_D3D12_SET_NAME(context->constantRingBuffer, "Constant ring buffer");
 
     return TSNC_OK;
 }
@@ -826,8 +848,8 @@ static TsncReturnCode createHashBuffer(TsncCompressContext_Private* context)
     returnCode                          = createGpuBuffer(context, hashBufferSize, true, &context->hashUploadBuffer, &context->hashBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
     context->hashBufferElementCount = hashBufferElementCount;
-    context->hashBuffer->SetName(L"Hash buffer");
-    context->hashUploadBuffer->SetName(L"Hash upload buffer");
+    TSNC_D3D12_SET_NAME(context->hashBuffer, "Hash buffer");
+    TSNC_D3D12_SET_NAME(context->hashUploadBuffer, "Hash upload buffer");
 
     uint32_t* hashBuffer = NULL;
     context->hashUploadBuffer->Map(0, NULL, (void**)&hashBuffer);
@@ -1030,8 +1052,8 @@ static TsncReturnCode createLatent(TsncCompressContext_Private* context, const T
     const uint32_t latentDataBufferSize   = latentDataElementCount * latentElementSize;
     returnCode                            = createGpuBuffer(context, latentDataBufferSize, true, &outLatent->uploadData, &outLatent->data);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
-    outLatent->data->SetName(L"Latent data buffer");
-    outLatent->uploadData->SetName(L"Latent data upload buffer");
+    TSNC_D3D12_SET_NAME(outLatent->data, "Latent data buffer");
+    TSNC_D3D12_SET_NAME(outLatent->uploadData, "Latent data upload buffer");
 
     MlpBcBlock* latentDataBuffer = NULL;
     d3dReturnCode                = outLatent->uploadData->Map(0, NULL, (void**)&latentDataBuffer);
@@ -1055,8 +1077,8 @@ static TsncReturnCode createLatent(TsncCompressContext_Private* context, const T
     const uint32_t dimensionsBufferSize        = latentMipCount * dimensionsBufferElementSize;
     returnCode                                 = createGpuBuffer(context, dimensionsBufferSize, false, &outLatent->dimensionsUploadBuffer, &outLatent->dimensionsBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
-    outLatent->dimensionsBuffer->SetName(L"Latent dimensions buffer");
-    outLatent->dimensionsUploadBuffer->SetName(L"Latent dimensions upload buffer");
+    TSNC_D3D12_SET_NAME(outLatent->dimensionsBuffer, "Latent dimensions buffer");
+    TSNC_D3D12_SET_NAME(outLatent->dimensionsUploadBuffer, "Latent dimensions upload buffer");
 
     ConstantDimension* dimensionsDataBuffer = NULL;
     d3dReturnCode                           = outLatent->dimensionsUploadBuffer->Map(0, NULL, (void**)&dimensionsDataBuffer);
@@ -1081,8 +1103,8 @@ static TsncReturnCode createLatent(TsncCompressContext_Private* context, const T
     const uint32_t offsetsBufferSize        = latentMipCount * offsetsBufferElementSize;
     returnCode                              = createGpuBuffer(context, offsetsBufferSize, false, &outLatent->offsetsUploadBuffer, &outLatent->offsetsBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
-    outLatent->offsetsBuffer->SetName(L"Latent offsets buffer");
-    outLatent->offsetsUploadBuffer->SetName(L"Latent offsets upload buffer");
+    TSNC_D3D12_SET_NAME(outLatent->offsetsBuffer, "Latent offsets buffer");
+    TSNC_D3D12_SET_NAME(outLatent->offsetsUploadBuffer, "Latent offsets upload buffer");
 
     uint32_t* offsetDataBuffer = NULL;
     d3dReturnCode              = outLatent->offsetsUploadBuffer->Map(0, NULL, (void**)&offsetDataBuffer);
@@ -1106,8 +1128,8 @@ static TsncReturnCode createLatent(TsncCompressContext_Private* context, const T
     const uint32_t constantBufferSize        = latentMipCount * constantBufferElementSize;
     returnCode                               = createGpuBuffer(context, constantBufferSize, true, &outLatent->constantUploadBuffer, &outLatent->constantBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
-    outLatent->constantBuffer->SetName(L"Latent constant buffer");
-    outLatent->constantUploadBuffer->SetName(L"Latent constant upload buffer");
+    TSNC_D3D12_SET_NAME(outLatent->constantBuffer, "Latent constant buffer");
+    TSNC_D3D12_SET_NAME(outLatent->constantUploadBuffer, "Latent constant upload buffer");
 
     void* constantBufferBase = NULL;
     d3dReturnCode            = outLatent->constantUploadBuffer->Map(0, NULL, (void**)&constantBufferBase);
@@ -1366,8 +1388,8 @@ static TsncReturnCode createBackward(TsncCompressContext_Private* context, const
     const uint32_t constantBufferSize = TSNC_ALIGN_UP(sizeof(ConstantBackward), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
     returnCode                        = createGpuBuffer(context, constantBufferSize, true, &context->backwardConstantUploadBuffer, &context->backwardConstantBuffer);
     TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
-    context->backwardConstantUploadBuffer->SetName(L"Backward constant upload buffer");
-    context->backwardConstantBuffer->SetName(L"Backward constant buffer");
+    TSNC_D3D12_SET_NAME(context->backwardConstantUploadBuffer, "Backward constant upload buffer");
+    TSNC_D3D12_SET_NAME(context->backwardConstantBuffer, "Backward constant buffer");
 
     ConstantBackward* constantBuffer = NULL;
     d3dReturnCode                    = context->backwardConstantUploadBuffer->Map(0, NULL, (void**)&constantBuffer);
@@ -2639,8 +2661,8 @@ TsncReturnCode tsncCompressPrivatePrepare(TsncCompressContext* context, const Ts
         returnCode = createGpuBuffer(contextPrivate, mlpLayerSizeInBytes, true, &contextPrivate->mlpLayerUploadBuffers[currentMlpLayerIndex], &contextPrivate->mlpLayerBuffers[currentMlpLayerIndex]);
         TSNC_RETURN_ON_ERROR(returnCode == TSNC_OK, returnCode);
         contextPrivate->mlpLayerElementCount[currentMlpLayerIndex] = mlpLayerElementCount;
-        contextPrivate->mlpLayerBuffers[currentMlpLayerIndex]->SetName(L"MLP layer buffer");
-        contextPrivate->mlpLayerUploadBuffers[currentMlpLayerIndex]->SetName(L"MLP Layer upload buffer");
+        TSNC_D3D12_SET_NAME(contextPrivate->mlpLayerBuffers[currentMlpLayerIndex], "MLP layer buffer");
+        TSNC_D3D12_SET_NAME(contextPrivate->mlpLayerUploadBuffers[currentMlpLayerIndex], "MLP Layer upload buffer");
 
         // Fill the buffer up. The buffer is laid out with weights at the start, and biases at the end.
         float* mlpLayerBuffer = NULL;
@@ -2822,11 +2844,13 @@ TsncReturnCode tsncCompressPrivateReleaseContext(TsncCompressContext* context)
     contextPrivate->commandList           = NULL;
     contextPrivate->commandQueue          = NULL;
 
+#ifdef _WIN32
     if (contextPrivate->fenceEvent)
     {
         CloseHandle(contextPrivate->fenceEvent);
         contextPrivate->fenceEvent = NULL;
     }
+#endif
 
     return TSNC_OK;
 }

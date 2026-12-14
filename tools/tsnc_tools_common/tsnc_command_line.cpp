@@ -246,17 +246,17 @@ const char* tsncCommandLineParseResultToString(TsncReturnCode result)
     {
     case TSNC_OK:
         return "OK";
-    case TSNC_ERROR_UNKNOWN_COMMAND:
+    case (TsncReturnCode)TSNC_ERROR_UNKNOWN_COMMAND:
         return "Unknown command";
-    case TSNC_ERROR_INVALID_ARGUMENT:
+    case (TsncReturnCode)TSNC_ERROR_INVALID_ARGUMENT:
         return "Invalid argument";
-    case TSNC_ERROR_MISSING_ARGUMENT:
+    case (TsncReturnCode)TSNC_ERROR_MISSING_ARGUMENT:
         return "Missing argument";
-    case TSNC_ERROR_TOO_MANY_ARGUMENTS:
+    case (TsncReturnCode)TSNC_ERROR_TOO_MANY_ARGUMENTS:
         return "Too many arguments";
-    case TSNC_ERROR_DUPLICATE_COMMAND:
+    case (TsncReturnCode)TSNC_ERROR_DUPLICATE_COMMAND:
         return "Duplicate command";
-    case TSNC_ERROR_CALLBACK_ERROR:
+    case (TsncReturnCode)TSNC_ERROR_CALLBACK_ERROR:
         return "Command rejected by callback";
     }
 

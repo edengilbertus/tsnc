@@ -20,6 +20,8 @@
 
 add_subdirectory(googletest)
 
+# The imgui backends used by tsnc_editor are Win32 / D3D12 only.
+if(WIN32)
 add_library(
     imgui STATIC
     imgui/backends/imgui_impl_dx12.cpp
@@ -39,6 +41,7 @@ target_link_libraries(
     imgui
     PUBLIC d3d12.lib dxgi.lib d3dcompiler.lib
 )
+endif()
 
 set_folder_name_to_targets_recursively(. "external")
 set_msvc_warning_level_to_targets_recursively(. "/W3")

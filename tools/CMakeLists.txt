@@ -20,7 +20,10 @@
 
 add_subdirectory(tsnc_decoder)
 add_subdirectory(tsnc_dump)
-add_subdirectory(tsnc_editor)
+# tsnc_editor is a Win32 / D3D12 GUI application.
+if(WIN32)
+    add_subdirectory(tsnc_editor)
+endif()
 add_subdirectory(tsnc_encoder)
 add_subdirectory(tsnc_tools_common)
 

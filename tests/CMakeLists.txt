@@ -20,8 +20,11 @@
 
 add_subdirectory(tsnc_compress)
 add_subdirectory(tsnc_decompress)
-add_subdirectory(tsnc_dump)
-add_subdirectory(tsnc_editor)
+# These tests use Win32 APIs (temporary files, events) or the Win32-only editor.
+if(WIN32)
+    add_subdirectory(tsnc_dump)
+    add_subdirectory(tsnc_editor)
+endif()
 add_subdirectory(tsnc_encoder)
 add_subdirectory(tsnc_shared)
 add_subdirectory(tsnc_tools_common)

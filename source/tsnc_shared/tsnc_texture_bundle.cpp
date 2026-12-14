@@ -1123,7 +1123,7 @@ TSNC_INTERFACE tsncTextureBundleSerializeToBuffer(const TsncTextureBundle* textu
     TsncReturnCode returnCode = TSNC_OK;
 
     // Workout what we need to serialize the buffer.
-    uint64_t requiredBufferSize = 0;
+    size_t   requiredBufferSize = 0;
     returnCode                  = tsncTextureBundleGetBufferSize(textureBundle, &requiredBufferSize);
     TSNC_RETURN_ON_ERROR(outBufferSize >= requiredBufferSize, TSNC_ERROR_NOT_ENOUGH_MEMORY);
 

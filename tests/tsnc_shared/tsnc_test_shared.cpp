@@ -1262,7 +1262,7 @@ TEST_F(TestTsncShared, TextureBundleSerializer)
     TsncReturnCode    returnCode = tsncTextureBundleCreateFromBuffer(m_fileBuffer, m_fileBufferSize, &textureBundle);
     EXPECT_EQ(returnCode, TSNC_OK);
 
-    uint64_t requiredSize = 0;
+    size_t   requiredSize = 0;
     returnCode            = tsncTextureBundleGetBufferSize(&textureBundle, &requiredSize);
     EXPECT_EQ(returnCode, TSNC_OK);
     EXPECT_EQ(requiredSize, m_fileBufferSize);

@@ -22,7 +22,74 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
+
+#ifdef _WIN32
+#    include <windows.h>
+#else
+// Minimal POSIX mapping of the Win32 threading primitives used below.
+#    include <pthread.h>
+
+typedef pthread_t       HANDLE;
+typedef pthread_mutex_t CRITICAL_SECTION;
+typedef pthread_cond_t  CONDITION_VARIABLE;
+typedef uint32_t        DWORD;
+typedef void*           LPVOID;
+#    define WINAPI
+#    define INFINITE (0xFFFFFFFFu)
+#    define TRUE     (1)
+
+#    define InitializeCriticalSection(lock)          pthread_mutex_init((lock), NULL)
+#    define DeleteCriticalSection(lock)              pthread_mutex_destroy((lock))
+#    define EnterCriticalSection(lock)               pthread_mutex_lock((lock))
+#    define LeaveCriticalSection(lock)               pthread_mutex_unlock((lock))
+#    define InitializeConditionVariable(cond)        pthread_cond_init((cond), NULL)
+#    define SleepConditionVariableCS(cond, lock, ms) pthread_cond_wait((cond), (lock))
+#    define WakeConditionVariable(cond)              pthread_cond_signal((cond))
+#    define WakeAllConditionVariable(cond)           pthread_cond_broadcast((cond))
+#    define CloseHandle(handle)                      ((void)(handle))
+
+typedef DWORD(WINAPI* TsncThreadStartRoutine)(LPVOID);
+
+typedef struct TsncThreadTrampoline
+{
+    TsncThreadStartRoutine routine;
+    LPVOID                 parameter;
+} TsncThreadTrampoline;
+
+static void* tsncThreadTrampoline(void* argument)
+{
+    TsncThreadTrampoline trampoline = *(TsncThreadTrampoline*)argument;
+    free(argument);
+    trampoline.routine(trampoline.parameter);
+    return NULL;
+}
+
+static HANDLE CreateThread(void* attributes, size_t stackSize, TsncThreadStartRoutine routine, LPVOID parameter, DWORD flags, DWORD* threadId)
+{
+    (void)attributes;
+    (void)stackSize;
+    (void)flags;
+    (void)threadId;
+
+    HANDLE                thread     = {};
+    TsncThreadTrampoline* trampoline = (TsncThreadTrampoline*)malloc(sizeof(TsncThreadTrampoline));
+    if (!trampoline)
+        abort();
+    trampoline->routine   = routine;
+    trampoline->parameter = parameter;
+    if (pthread_create(&thread, NULL, tsncThreadTrampoline, trampoline) != 0)
+        abort();
+    return thread;
+}
+
+static void WaitForMultipleObjects(uint32_t count, const HANDLE* threads, int waitAll, DWORD milliseconds)
+{
+    (void)waitAll;
+    (void)milliseconds;
+    for (uint32_t index = 0; index < count; ++index)
+        pthread_join(threads[index], NULL);
+}
+#endif  // #ifdef _WIN32
 
 #define TSNC_INVALID_INDEX 0xFFFFFFFF
 

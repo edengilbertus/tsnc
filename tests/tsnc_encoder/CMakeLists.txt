@@ -30,6 +30,8 @@ add_test(
 
 set_tests_properties(tsnc_encoder_bmp_rgb_channels PROPERTIES LABELS "Unit")
 
+# The encoder input unit test uses Win32 temporary-file APIs.
+if(WIN32)
 set(TARGET tsnc_encoder_test)
 
 add_executable(
@@ -56,6 +58,7 @@ target_include_directories(
 )
 
 tsnc_add_unit_test(${TARGET})
+endif()
 
 add_test(
     NAME tsnc_encoder_short_options
