@@ -31,9 +31,10 @@ Decoding with the CPU backend (`tsnc_decoder --backend cpu`) and `tsnc_dump` nee
 ## Quick start
 
 ```bash
-git clone https://github.com/intel/tsnc && cd tsnc   # or your copy with the Linux port applied
+GIT_LFS_SKIP_SMUDGE=1 git clone -b linux-port https://github.com/edengilbertus/tsnc && cd tsnc
+git lfs pull --include="tests/data/*"
 git submodule update --init --recursive
-scripts/linux/setup_deps.sh      # packages, CMake, DXC, ISPC, vkd3d-proton, Vulkan ICD (≈10 min)
+scripts/linux/setup_deps.sh      # packages, CMake, DXC, ISPC, vkd3d-proton, Vulkan ICD (≈8 min)
 scripts/linux/build.sh           # Release build into _build/bin
 source scripts/linux/env.sh      # PATH / LD_LIBRARY_PATH for the tools
 
@@ -42,6 +43,8 @@ tsnc_encoder -I albedo.png -I normal.png -O material.tsnc -Q medium
 tsnc_decoder material.tsnc --output decoded            # CPU backend (default)
 tsnc_decoder material.tsnc --output decoded --backend gpu
 ```
+
+`tsnc_decoder` takes the input file as its first argument, before any options.
 
 The large Windows binaries in the repository (`external/ispc/bin/ispc.exe`, DXC and Agility DLLs)
 are stored with Git LFS and are not needed on Linux. To skip downloading them, clone with
@@ -68,17 +71,19 @@ working Vulkan GPU driver.
 Use a GPU runtime (T4 or better). In a notebook cell:
 
 ```bash
-!nvidia-smi
-!git clone https://github.com/intel/tsnc /content/tsnc   # then apply the Linux port
-%cd /content/tsnc
-!scripts/linux/setup_deps.sh && scripts/linux/build.sh
+!GIT_LFS_SKIP_SMUDGE=1 git clone -b linux-port https://github.com/edengilbertus/tsnc /content/tsnc
+!cd /content/tsnc && git lfs pull --include="tests/data/*" && git submodule update --init --recursive
+!cd /content/tsnc && scripts/linux/setup_deps.sh && scripts/linux/build.sh
 ```
 
-Then run each tool with the environment loaded:
+Then run each tool with the environment loaded (each `!` line is a fresh shell):
 
 ```bash
-!source scripts/linux/env.sh && tsnc_encoder --gpu-list
+!cd /content/tsnc && source scripts/linux/env.sh && tsnc_encoder --gpu-list
 ```
+
+On a Colab T4, compressing a 256x256 albedo + normal pair with the `medium` preset (10,000
+training steps) takes about 13 minutes.
 
 Colab containers ship the NVIDIA kernel driver and libraries but register no Vulkan driver.
 `setup_deps.sh` registers one at `/usr/share/vulkan/icd.d/nvidia_icd.json`, pointing at
